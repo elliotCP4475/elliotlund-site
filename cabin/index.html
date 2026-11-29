@@ -755,6 +755,8 @@ button.code{font:inherit; color:inherit; cursor:pointer; width:100%; -webkit-app
 /* ---------- Rows: tap one and its panel slides up over the page ---------- */
 .rows{display:grid; gap:10px}
 .plist{list-style:none; margin:0; padding:0}
+.phead{margin:6px 2px 8px; font-family:var(--display); font-weight:400; color:#FCE9B8; font-size:1.3rem; text-shadow:0 2px 0 rgba(0,0,0,.35)}
+#pk-amen{margin-top:26px}
 .plist li{display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:1px dashed #CDBF9C}
 .plist li:last-child{border-bottom:0}
 .plist .pt{flex:1; min-width:0}
@@ -868,8 +870,7 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
 
   <h2 class="sign sub"><svg><use href="#i-home"/></svg>Packing</h2>
   <div class="rows" style="margin-bottom:22px">
-    <button type="button" class="rowlink" data-sheet="bring"><svg class="ic" aria-hidden="true"><use href="#i-basket"/></svg><span class="rt"><b>What to bring</b><small>Pack these</small></span><svg class="go" aria-hidden="true"><use href="#i-chev"/></svg></button>
-    <button type="button" class="rowlink" data-sheet="amen"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span class="rt"><b>What's provided</b><small>At the cabin and the bunkhouse</small></span><svg class="go" aria-hidden="true"><use href="#i-chev"/></svg></button>
+    <button type="button" class="rowlink" data-sheet="bring"><svg class="ic" aria-hidden="true"><use href="#i-basket"/></svg><span class="rt"><b>What to bring</b><small>And what's already at the cabin and bunkhouse</small></span><svg class="go" aria-hidden="true"><use href="#i-chev"/></svg></button>
   </div>
 
   <h2 class="sign" id="h-arrive"><svg><use href="#i-pin"/></svg>Getting here</h2>
@@ -1189,22 +1190,16 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
 </div>
 <div class="sheet" id="s-bring" role="dialog" aria-modal="true" aria-labelledby="st-bring" hidden>
   <div class="sheet-card">
-    <header class="sheet-h"><h2 id="st-bring" tabindex="-1">What to bring</h2><button type="button" class="sheet-x" data-close>Close<span aria-hidden="true">&times;</span></button></header>
+    <header class="sheet-h"><h2 id="st-bring" tabindex="-1">Packing</h2><button type="button" class="sheet-x" data-close>Close<span aria-hidden="true">&times;</span></button></header>
     <div class="sheet-b">
-      <div class="chips" id="bringChips" role="toolbar" aria-label="Show items for"></div>
+      <h3 class="phead">What to bring</h3>
+      <div class="chips" id="bringChips" role="toolbar" aria-label="Show what to bring for"></div>
       <div class="paper" style="margin-top:8px">
         <ul class="plist" id="bringList"></ul>
         <div data-addform="bring"></div>
       </div>
-      <div class="ownerbar" data-ownerbar></div>
-    </div>
-  </div>
-</div>
-<div class="sheet" id="s-amen" role="dialog" aria-modal="true" aria-labelledby="st-amen" hidden>
-  <div class="sheet-card">
-    <header class="sheet-h"><h2 id="st-amen" tabindex="-1">What's provided</h2><button type="button" class="sheet-x" data-close>Close<span aria-hidden="true">&times;</span></button></header>
-    <div class="sheet-b">
-      <div class="chips" id="amenChips" role="toolbar" aria-label="Show items for"></div>
+      <h3 class="phead" id="pk-amen">What's already here</h3>
+      <div class="chips" id="amenChips" role="toolbar" aria-label="Show what's provided in"></div>
       <div class="paper" style="margin-top:8px">
         <ul class="plist" id="amenList"></ul>
         <div data-addform="amen"></div>
