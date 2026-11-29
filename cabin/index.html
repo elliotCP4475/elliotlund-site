@@ -473,6 +473,13 @@ button.pola:focus-visible{outline:3px solid var(--gold); outline-offset:3px}
 .listfoot{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap}
 
 /* ---------- Wastebasket (recently cleared) ---------- */
+details.doorhelp{margin-top:10px; border-top:1px dashed #CDBF9C; padding-top:8px}
+details.doorhelp summary{cursor:pointer; font-weight:700; color:var(--lake); min-height:36px; display:flex; align-items:center; gap:6px; list-style:none}
+details.doorhelp summary::-webkit-details-marker{display:none}
+details.doorhelp summary::after{content:"›"; font-size:1.3rem; line-height:1; transition:transform .2s}
+details.doorhelp[open] summary::after{transform:rotate(90deg)}
+details.doorhelp ul{margin:4px 0 4px 1.1em; padding:0}
+details.doorhelp p{margin:4px 0}
 details.bin{margin-top:14px; background:rgba(46,26,13,.85); border-radius:12px; color:var(--cream); border:2px solid #2A1708}
 details.bin summary{list-style:none; display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer; font-weight:800; min-height:48px}
 details.bin summary::-webkit-details-marker{display:none}
@@ -941,6 +948,15 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
         <button class="code" type="button" data-unlock style="grid-column:1/-1"><div class="k">Main cabin</div><div class="keysnote locked" data-secret="keys" data-mask="Tap to view">Tap to view</div></button>
       </div>
       <p class="muted lockhint" data-lockhint>Tap a code to view it.</p>
+      <details class="doorhelp">
+        <summary>Having trouble with the cabin door?</summary>
+        <p>The door is tricky.</p>
+        <ul>
+          <li><b>To unlock:</b> lift the handle and turn the key to the left.</li>
+          <li><b>To lock:</b> lift the handle and turn the key to the right.</li>
+          <li><b>Locking from inside:</b> give it an extra push shut as you turn the deadbolt.</li>
+        </ul>
+      </details>
     </div>
     <div class="paper" style="margin-top:10px">
       <h3>WiFi</h3>
@@ -950,15 +966,6 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
         <div class="wrow"><div><span class="k">Password</span><b class="locked" data-secret="wifi" data-mask="Tap to view" data-unlock role="button" tabindex="0">Tap to view</b></div><button class="btn ghost sm" type="button" id="copyPw">Copy</button></div>
       </div>
     </div>
-  </div>
-  <div class="paper gt" style="margin-top:14px">
-    <h3>Cabin front door</h3>
-      <p>The door is tricky.</p>
-      <ul>
-        <li><b>To unlock:</b> lift the handle and turn the key to the left.</li>
-        <li><b>To lock:</b> lift the handle and turn the key to the right.</li>
-        <li><b>Locking from inside:</b> give it an extra push shut as you turn the deadbolt.</li>
-      </ul>
   </div>
 
   <h2 class="sign sub"><svg><use href="#i-bed"/></svg>Who sleeps where</h2>
