@@ -159,7 +159,10 @@ function handle_(r) {
       const src = savePhoto_(r.dataUrl, (r.key || 'photo') + '-' + Utilities.formatDate(new Date(), 'America/Chicago', 'yyyy-MM-dd-HHmm'));
       if (r.key) {
         const sh = ss_().getSheetByName('Pantry'), vals = sh.getDataRange().getValues();
-        for (let i = 1; i < vals.length; i++) if (vals[i][0] === r.key) sh.getRange(i + 1, 4, 1, 2).setValues([[src, now]]);
+        let found = false;
+        for (let i = 1; i < vals.length; i++) if (vals[i][0] === r.key) { sh.getRange(i + 1, 4, 1, 2).setValues([[src, now]]); found = true; }
+        // A new photo spot someone added and named on the site
+        if (!found && r.label) sh.appendRow([r.key, String(r.place || 'Cabin'), String(r.label).slice(0, 30), src, now]);
       }
       return { src: src, at: now };
     }

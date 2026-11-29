@@ -438,6 +438,10 @@ button.pola:focus-visible{outline:3px solid var(--gold); outline-offset:3px}
 .ph.failed .phload::after{content:"Couldn't load. Tap to try again."; position:absolute; inset:0; display:grid; place-items:center; padding:6px; text-align:center; background:#2b2b2b}
 .pola .cap{font-family:var(--hand); font-size:1.05rem; line-height:1.1; padding:6px 0 4px}
 .pola .cap small{display:block; font-size:.88rem; color:var(--ink-soft)}
+.pola.addspot{border:0; cursor:pointer; font:inherit; opacity:.85}
+.pola.addspot .ph{display:grid; place-items:center; background:#E9E1CC; color:#8A7A5A; font-size:2.6rem; font-weight:300}
+.spotform{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0 4px}
+.spotform input[type=text]{flex:1 1 100%; min-height:44px; border:2px solid #CDBF9C; border-radius:10px; padding:8px 10px; background:#fff; font:inherit}
 .cork .actions{margin-top:16px; display:flex; justify-content:center}
 
 /* ---------- Fridge notepad ---------- */
@@ -1678,7 +1682,8 @@ const art = {
 
 /* ---------- Renderers ---------- */
 const PLACES = ['Cabin', 'Bunkhouse'];
-const artFor = k => art[k.split('_')[1]];
+const artFor = k => art[k.split('_')[1]] || '';
+let addingSpot = null;
 function renderPantry(){
   $('#polas').innerHTML = PLACES.map(pl => `
     <div class="corkrow"><span class="corktag">${pl}</span>
@@ -1690,7 +1695,14 @@ function renderPantry(){
           <div class="ph">${artFor(k)}<span class="polacam" aria-hidden="true"><svg><use href="#i-cam"/></svg></span></div>
           <span class="cap">${esc(p.label)}<small>${S.loaded || !live() ? 'No photo yet' : 'Loading…'}</small></span>
           <input type="file" accept="image/*" data-snap="${k}">
-        </label>`}`).join('')}</div>
+        </label>`}`).join('')}
+        <button type="button" class="pola addspot" data-addspot="${pl}" aria-label="Add a new ${pl.toLowerCase()} photo"><div class="ph"><span aria-hidden="true">+</span></div><span class="cap">Add a photo<small>Name it, then snap</small></span></button>
+      </div>
+      ${addingSpot === pl ? `<form class="spotform" data-spotform="${pl}">
+        <input type="text" name="label" maxlength="30" required placeholder="Name it, like Freezer" aria-label="Name for the new ${pl.toLowerCase()} photo">
+        <label class="btn lake sm">Choose photo<input type="file" accept="image/*" data-newsnap="${pl}" hidden></label>
+        <button type="button" class="btn ghost sm" data-spotcancel>Cancel</button>
+      </form>` : ''}
     </div>`).join('');
 }
 
@@ -2005,13 +2017,20 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.gid){ const g = S.groceries.find(x => x.id === t.dataset.gid); g.checked = t.checked; renderGroceries(); api({op:'update', list:'groceries', id:g.id, fields:{checked:g.checked}}).catch(()=>{}); }
   if (t.dataset.oid){ const c = S.checkout.find(x => x.id === t.dataset.oid); c.checked = t.checked; api({op:'checkoutSet', items:[{id:c.id, checked:c.checked}]}).catch(()=>{}); }
-  if (t.dataset.snap && t.files[0]){
-    const k = t.dataset.snap;
+  if ((t.dataset.snap || t.dataset.newsnap) && t.files[0]){
+    let k = t.dataset.snap;
+    if (!k){
+      const label = (t.closest('form').label.value || '').trim();
+      if (!label){ t.value = ''; toast('Give it a name first'); t.closest('form').label.focus(); return; }
+      k = 'x' + uid();
+      S.pantry[k] = {place:t.dataset.newsnap, label, src:null, at:null};
+      addingSpot = null;
+    }
     readOriginal(t.files[0]).then(async dataUrl => {
       if (viewer.open && viewKey === k) viewer.close();
       Object.assign(S.pantry[k], {src:dataUrl, at:Date.now(), fresh:true}); renderPantry(); renderCheckout();
       toast(live() ? `Saving ${S.pantry[k].place.toLowerCase()} ${S.pantry[k].label.toLowerCase()} photo…` : `${S.pantry[k].place} ${S.pantry[k].label.toLowerCase()} photo saved`);
-      const r = await api({op:'photo', key:k, dataUrl});
+      const r = await api({op:'photo', key:k, dataUrl, place:S.pantry[k].place, label:S.pantry[k].label});
       if (r.src){ S.pantry[k].src = r.src; renderPantry(); }
       if (live()) toast(`${S.pantry[k].place} ${S.pantry[k].label.toLowerCase()} photo saved`);
     }).catch(()=>{});
@@ -2021,6 +2040,8 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
+  if (d.addspot){ addingSpot = d.addspot; renderPantry(); const f = document.querySelector('[data-spotform] input[name=label]'); if (f) f.focus(); return; }
+  if ('spotcancel' in d){ addingSpot = null; renderPantry(); return; }
   if (d.gdel){ const g = S.groceries.find(x => x.id === d.gdel); toast(`Removed ${g.text}`, clearTo('groceries', [g])); }
   if (d.wfix){ const w = S.maintenance.find(x => x.id === d.wfix); toast('Marked fixed', clearTo('maintenance', [w])); }
   if (d.wdel){ const w = S.maintenance.find(x => x.id === d.wdel); toast('Removed from Handyman Corner', clearTo('maintenance', [w])); }
@@ -2096,7 +2117,7 @@ for (const bk of Object.keys(BOARDS)){
 }
 
 document.addEventListener('input', e => { const f = e.target.closest('form.iedit'); if (f && editing) editing[e.target.name] = e.target.value; });
-document.addEventListener('submit', e => {
+document.addEventListener('submit', e => { if (e.target.matches('[data-spotform]')){ e.preventDefault(); e.target.querySelector('input[type=file]').click(); return; }
   const f = e.target.closest('form.iedit'); if (!f) return;
   e.preventDefault();
   const t = S.inventory.find(x => x.id === f.dataset.ieditform); if (!t) return;
