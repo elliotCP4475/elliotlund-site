@@ -1,0 +1,30 @@
+# Deploys cabin-backend/Code.gs to the cabin site's Apps Script project
+# whenever it changes on main. Needs one repo secret, CLASPRC_JSON: the
+# contents of ~/.clasprc.json after running `npx @google/clasp login`.
+name: Deploy cabin backend
+on:
+  push:
+    branches: [main]
+    paths: ['cabin-backend/**']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for the login secret
+        env: { CLASPRC: '${{ secrets.CLASPRC_JSON }}' }
+        run: |
+          if [ -z "$CLASPRC" ]; then echo "::warning::CLASPRC_JSON secret not set yet; skipping deploy"; exit 0; fi
+          printf '%s' "$CLASPRC" > ~/.clasprc.json
+          echo "READY=1" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        if: env.READY == '1'
+        with: { node-version: 20 }
+      - name: Push and deploy
+        if: env.READY == '1'
+        working-directory: cabin-backend
+        run: |
+          test -f appsscript.json || { echo "::error::cabin-backend/appsscript.json is missing"; exit 1; }
+          npx -y @google/clasp@2.4.2 push --force
+          npx -y @google/clasp@2.4.2 deploy -i AKfycbydwLEyKO32cJDxN5mJnjsCqAZgNOCoF2U_LFLMgUmzFO1U_qGewwRWHVR70ujjH1etwg -d "From GitHub ${GITHUB_SHA::7}"
