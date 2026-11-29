@@ -1684,6 +1684,7 @@ const art = {
 const PLACES = ['Cabin', 'Bunkhouse'];
 const artFor = k => art[k.split('_')[1]] || '';
 let addingSpot = null;
+const SPOTS_ON = false; // turn on once the backend saves new photo spots
 function renderPantry(){
   $('#polas').innerHTML = PLACES.map(pl => `
     <div class="corkrow"><span class="corktag">${pl}</span>
@@ -1696,7 +1697,7 @@ function renderPantry(){
           <span class="cap">${esc(p.label)}<small>${S.loaded || !live() ? 'No photo yet' : 'Loading…'}</small></span>
           <input type="file" accept="image/*" data-snap="${k}">
         </label>`}`).join('')}
-        <button type="button" class="pola addspot" data-addspot="${pl}" aria-label="Add a new ${pl.toLowerCase()} photo"><div class="ph"><span aria-hidden="true">+</span></div><span class="cap">Add a photo<small>Name it, then snap</small></span></button>
+        ${SPOTS_ON ? `<button type="button" class="pola addspot" data-addspot="${pl}" aria-label="Add a new ${pl.toLowerCase()} photo"><div class="ph"><span aria-hidden="true">+</span></div><span class="cap">Add a photo<small>Name it, then snap</small></span></button>` : ''}
       </div>
       ${addingSpot === pl ? `<form class="spotform" data-spotform="${pl}">
         <input type="text" name="label" maxlength="30" required placeholder="Name it, like Freezer" aria-label="Name for the new ${pl.toLowerCase()} photo">
