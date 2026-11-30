@@ -128,7 +128,7 @@ function claudeCall_(key, bytes) {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
       payload: JSON.stringify({
-        model: 'claude-haiku-5-5', max_tokens: 5,
+        model: 'claude-haiku-5-5', max_tokens: 1024,
         messages: [{ role: 'user', content: [
           { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: Utilities.base64Encode(bytes) } },
           { type: 'text', text: 'This is a still from a cabin yard camera. At night it is black-and-white infrared. ' +
@@ -145,7 +145,8 @@ function testClaude() {
   if (!key) return Logger.log('No ANTHROPIC_KEY set');
   const img = UrlFetchApp.fetch('https://webcam.io/webcams/' + CAM_ID + '/latest_hd.jpg', { followRedirects: true }).getContent();
   const res = claudeCall_(key, img);
-  Logger.log(res.getResponseCode() + ' ' + res.getContentText().slice(0, 400));
+  const body = JSON.parse(res.getContentText());
+  Logger.log(res.getResponseCode() + ' answer: ' + (body.content || []).filter(c => c.type === 'text').map(c => c.text).join(' ') + ' | stop: ' + body.stop_reason + ' | ' + JSON.stringify(body.usage || body.error));
 }
 
 function testCam() { Logger.log(cam_().ok ? 'Cam OK' : 'Cam failed'); }
