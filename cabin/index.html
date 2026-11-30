@@ -280,6 +280,11 @@ a{color:var(--lake); font-weight:700}
 .tv .screen svg{width:100%;height:100%;display:block}
 .tv .screen::before{content:""; position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:var(--glass); background:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); transition:opacity .8s}
 .tv .screen.tuned:not(.wxon)::before{opacity:.3}
+.tv .screen .bars{position:absolute; inset:0; z-index:1; background:
+  linear-gradient(90deg, #C0C0C0 0 14.28%, #C0C000 0 28.57%, #00C0C0 0 42.85%, #00C000 0 57.14%, #C000C0 0 71.42%, #C00000 0 85.71%, #0000C0 0) top/100% 67% no-repeat,
+  linear-gradient(90deg, #0000C0 0 14.28%, #131313 0 28.57%, #C000C0 0 42.85%, #131313 0 57.14%, #00C0C0 0 71.42%, #131313 0 85.71%, #C0C0C0 0) 0 89%/100% 8% no-repeat,
+  linear-gradient(90deg, #00214C 0 17.85%, #FFFFFF 0 35.7%, #32006A 0 53.55%, #131313 0 71.4%, #090909 0 76.2%, #131313 0 81%, #1D1D1D 0 85.7%, #131313 0) bottom/100% 25% no-repeat}
+.tv .screen.wxon .bars{display:none}
 .tv .screen::after{content:""; position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:var(--glass);
   background:linear-gradient(140deg, rgba(255,255,255,.16), rgba(255,255,255,0) 38%), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55)); box-shadow:inset 0 0 26px rgba(0,0,0,.75)}
 .tvpanel{display:flex; flex-direction:column; align-items:center; gap:10px; padding:6px 0; border-radius:8px; background:linear-gradient(180deg,#C9B48A,#8E7A55); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -2px 3px rgba(0,0,0,.3)}
@@ -924,6 +929,7 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
       </svg>
       <div class="wxtv" id="wxTv" hidden><div class="wxtv-bar"><span class="wxlogo">WX<small>CH 5</small></span><span class="wxtv-title ol" id="wxTvBar">Northwoods Weather<small>Pokegama Lake</small></span><span class="wxclock ol" id="wxClock"></span></div><div class="wxtv-body" id="wxTvBody"><p class="wxtv-wait ol">Stand by<i>…</i></p></div><div class="wxldl"><b>LOCAL</b><span class="ol" id="wxCrawl">Pokegama Lake · Lac du Flambeau, Wisconsin · Stay tuned for your Northwoods forecast</span></div></div>
       <div class="static" id="tvStatic" hidden></div>
+      <div class="bars" id="camBars" hidden aria-hidden="true"></div>
       <div class="osd" id="tvOsd">CH 3</div>
       <div class="camlive" aria-hidden="true"><i></i>LIVE</div>
     </div>
@@ -2281,20 +2287,61 @@ $('#outClear').onclick = () => {
 };
 
 /* ---------- Cabin Cam ----------
-   Set CAM_ID to the webcam.io camera ID once the account exists.
-   The camera uploads a snapshot every minute; the page reloads it every minute. */
-const CAM_ID = 'zOG4ez';
-function loadCam(){
-  if (!CAM_ID) { $('#camTxt').textContent = 'Cabin Cam, not connected yet'; $('#camDot').style.background = '#B9A57B'; $('#camDot').style.boxShadow = 'none'; return; }
-  const img = new Image();
-  img.onload = () => {
-    $('#camImg').src = img.src; $('#camImg').hidden = false; $('#camArt').style.display = 'none';
-    $('.tv .screen').classList.add('tuned');
-    $('#camTxt').textContent = 'Cabin Cam';
-    $('#camDot').style.cssText = '';
-  };
-  img.onerror = () => { $('#camTxt').textContent = 'Cabin Cam is offline right now'; $('#camDot').style.background = '#B3261E'; $('#camDot').style.boxShadow = 'none'; };
-  img.src = `https://webcam.io/webcams/${CAM_ID}/latest_hd.jpg?t=${Date.now()}`;
+   The backend fetches the latest snapshot, so the camera's own address isn't in this page.
+   Before a picture is shown, a person detector runs on it right here on the phone: the whole
+   picture, then overlapping slices so small or distant people are caught too. If it finds
+   anyone, or the check can't run, the TV shows color bars instead. It errs toward bars. */
+const CAM_ON = true;
+const PERSON_MIN = 0.25; // lower = more cautious
+let camModel = null;
+function addScript(src){ return new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); }); }
+function detector(){
+  return camModel || (camModel = (async () => {
+    if (!window.cocoSsd){
+      await addScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+      await addScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+    }
+    return cocoSsd.load({base:'lite_mobilenet_v2'});
+  })().catch(err => { camModel = null; throw err; }));
+}
+async function hasPerson(img){
+  const m = await detector(), W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const sw = Math.min(W, Math.round(H * 1.2)), n = Math.max(1, Math.ceil(W / sw) * 2 - 1);
+  const regions = [[0, 0, W, H]];
+  if (sw < W) for (let i = 0; i < n; i++) regions.push([Math.round((W - sw) * i / (n - 1)), 0, sw, H]);
+  for (const [x, y, w, h] of regions){
+    c.width = w; c.height = h; g.drawImage(img, x, y, w, h, 0, 0, w, h);
+    const found = await m.detect(c, 20, PERSON_MIN);
+    if (found.some(d => d.class === 'person')) return true;
+  }
+  return false;
+}
+function camShow(src){
+  $('#camBars').hidden = true;
+  $('#camImg').src = src; $('#camImg').hidden = false; $('#camArt').style.display = 'none';
+  $('.tv .screen').classList.add('tuned');
+  $('#camTxt').textContent = 'Cabin Cam'; $('#camDot').style.cssText = '';
+}
+function camBars(){
+  $('#camImg').hidden = true; $('#camImg').removeAttribute('src'); $('#camArt').style.display = 'none';
+  $('#camBars').hidden = false; $('.tv .screen').classList.remove('tuned');
+  $('#camTxt').textContent = 'Cabin Cam'; $('#camDot').style.cssText = '';
+}
+let camBusy = false;
+async function loadCam(){
+  if (!CAM_ON || !live()) { $('#camTxt').textContent = 'Cabin Cam, not connected yet'; $('#camDot').style.background = '#B9A57B'; $('#camDot').style.boxShadow = 'none'; return; }
+  if (camBusy) return; camBusy = true;
+  try {
+    const j = await (await fetch(API_URL + '?cam=1')).json();
+    if (!j.ok) throw new Error('no snapshot');
+    const img = new Image(); img.src = j.img; await img.decode();
+    let person = true;
+    try { person = await hasPerson(img); } catch(_) { person = true; }
+    if (person) camBars(); else camShow(j.img);
+  } catch(_) {
+    if ($('#camImg').hidden && $('#camBars').hidden){ $('#camTxt').textContent = 'Cabin Cam is offline right now'; $('#camDot').style.background = '#B3261E'; $('#camDot').style.boxShadow = 'none'; }
+  } finally { camBusy = false; }
 }
 loadCam(); setInterval(() => { if (!document.hidden) loadCam(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadCam(); });
