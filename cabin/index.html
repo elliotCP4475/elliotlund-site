@@ -1476,6 +1476,7 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
   <div class="vtop"><span id="vcap"></span><button type="button" class="vclose" id="vclose" aria-label="Close">&times;</button></div>
   <div class="vbot"><span class="vhint">Pinch or double-tap to zoom</span>
     <label class="btn ghost sm"><svg><use href="#i-cam"/></svg>Replace photo<input type="file" accept="image/*" id="vrep" style="display:none"></label>
+    <button type="button" class="btn ghost sm" id="vren" hidden>Rename</button>
     <button type="button" class="btn ghost sm" id="vdel" hidden>Delete photo</button></div>
 </dialog>
 
@@ -1691,13 +1692,15 @@ const art = {
 /* ---------- Renderers ---------- */
 const PLACES = ['Cabin', 'Bunkhouse'];
 const artFor = k => art[k.split('_')[1]] || '';
+const pname = p => p.label.toLowerCase().replace(/\s*photo$/, '');
+let naming = null; // custom photo waiting for a name
 let addingSpot = null;
 const SPOTS_ON = true;
 function renderPantry(){
   $('#polas').innerHTML = PLACES.map(pl => `
     <div class="corkrow"><span class="corktag">${pl}</span>
       <div class="polas">${Object.entries(S.pantry).filter(([k,p]) => p.place === pl).map(([k,p]) => `
-        ${p.src ? `<button type="button" class="pola" data-view="${k}" aria-label="View the ${esc(pl.toLowerCase() + ' ' + p.label.toLowerCase())} photo">
+        ${p.src ? `<button type="button" class="pola" data-view="${k}" aria-label="View the ${esc(pl.toLowerCase() + ' ' + pname(p))} photo">
           <div class="ph"><img src="${sized(p.src, 600)}" data-alt="${backup(p.src, 600)}" alt=""><span class="phload" aria-hidden="true">Loading photo…</span></div>
           <span class="cap">${esc(p.label)}<small>${fmtShort(p.at)}</small></span>
         </button>` : `<label class="pola" aria-label="Add a photo of the ${esc(pl.toLowerCase() + ' ' + p.label.toLowerCase())}">
@@ -1707,7 +1710,14 @@ function renderPantry(){
         </label>`}`).join('')}
         ${SPOTS_ON ? `<label class="pola addspot" aria-label="Add a custom ${pl.toLowerCase()} photo"><div class="ph"><span aria-hidden="true">+</span></div><span class="cap">Custom Photo<small>Tap to add</small></span><input type="file" accept="image/*" data-newsnap="${pl}"></label>` : ''}
       </div>
+      ${naming && S.pantry[naming] && S.pantry[naming].place === pl ? `<form class="spotform" data-nameform="${naming}">
+        <input type="text" name="label" maxlength="30" placeholder="Name it, like Freezer" aria-label="Name for this photo" value="${S.pantry[naming].label === 'Custom Photo' ? '' : esc(S.pantry[naming].label)}">
+        <button class="btn lake sm" type="submit">Save name</button>
+        <button type="button" class="btn ghost sm" data-nameskip>Skip</button>
+      </form>` : ''}
     </div>`).join('');
+  const nf = document.querySelector('[data-nameform] input');
+  if (nf && !nf.dataset.seen){ nf.dataset.seen = 1; nf.scrollIntoView({block:'center', behavior:'smooth'}); setTimeout(() => nf.focus({preventScroll:true}), 300); }
 }
 
 function renderGroceries(){
@@ -2027,15 +2037,15 @@ document.addEventListener('change', e => {
       const label = 'Custom Photo';
       k = 'x' + uid();
       S.pantry[k] = {place:t.dataset.newsnap, label, src:null, at:null};
-      addingSpot = null;
+      naming = k;
     }
     readOriginal(t.files[0]).then(async dataUrl => {
       if (viewer.open && viewKey === k) viewer.close();
       Object.assign(S.pantry[k], {src:dataUrl, at:Date.now(), fresh:true}); renderPantry(); renderCheckout();
-      toast(live() ? `Saving ${S.pantry[k].place.toLowerCase()} ${S.pantry[k].label.toLowerCase()} photo…` : `${S.pantry[k].place} ${S.pantry[k].label.toLowerCase()} photo saved`);
+      toast(live() ? `Saving ${S.pantry[k].place.toLowerCase()} ${pname(S.pantry[k])} photo…` : `${S.pantry[k].place} ${pname(S.pantry[k])} photo saved`);
       const r = await api({op:'photo', key:k, dataUrl, place:S.pantry[k].place, label:S.pantry[k].label});
       if (r.src){ S.pantry[k].src = r.src; renderPantry(); }
-      if (live()) toast(`${S.pantry[k].place} ${S.pantry[k].label.toLowerCase()} photo saved`);
+      if (live()) toast(`${S.pantry[k].place} ${pname(S.pantry[k])} photo saved`);
     }).catch(()=>{});
   }
 });
@@ -2043,6 +2053,7 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
+  if ('nameskip' in d){ naming = null; renderPantry(); return; }
   if (d.gdel){ const g = S.groceries.find(x => x.id === d.gdel); toast(`Removed ${g.text}`, clearTo('groceries', [g])); }
   if (d.wfix){ const w = S.maintenance.find(x => x.id === d.wfix); toast('Marked fixed', clearTo('maintenance', [w])); }
   if (d.wdel){ const w = S.maintenance.find(x => x.id === d.wdel); toast('Removed from Handyman Corner', clearTo('maintenance', [w])); }
@@ -2119,6 +2130,13 @@ for (const bk of Object.keys(BOARDS)){
 
 document.addEventListener('input', e => { const f = e.target.closest('form.iedit'); if (f && editing) editing[e.target.name] = e.target.value; });
 document.addEventListener('submit', e => {
+  if (e.target.matches('[data-nameform]')){
+    e.preventDefault();
+    const k = e.target.dataset.nameform, v = e.target.label.value.trim().slice(0, 30);
+    naming = null;
+    if (v && S.pantry[k]){ S.pantry[k].label = v; api({op:'rename', key:k, label:v}).catch(() => {}); toast(`Named it ${v}`); }
+    renderPantry(); renderCheckout(); return;
+  }
   const f = e.target.closest('form.iedit'); if (!f) return;
   e.preventDefault();
   const t = S.inventory.find(x => x.id === f.dataset.ieditform); if (!t) return;
@@ -2378,13 +2396,14 @@ function openViewer(k){
   if (document.querySelector('.ph.failed')) renderPantry();
   delete vimg.dataset.tried; vimg.dataset.alt = backup(p.src, 8000);
   vimg.src = p.src.startsWith('data:') ? p.src : sized(p.src, 8000);
-  vimg.alt = `${p.place} ${p.label.toLowerCase()} photo`;
+  vimg.alt = `${p.place} ${pname(p)} photo`;
   $('#vcap').textContent = `${p.place} ${p.label.toLowerCase()} · ${fmt(p.at)}`;
   $('#vrep').dataset.snap = k;
-  $('#vdel').hidden = !k.startsWith('x'); $('#vdel').textContent = 'Delete photo'; delete $('#vdel').dataset.sure;
+  $('#vdel').hidden = $('#vren').hidden = !k.startsWith('x'); $('#vdel').textContent = 'Delete photo'; delete $('#vdel').dataset.sure;
   openDialog(viewer);
 }
 $('#vclose').onclick = () => viewer.close();
+$('#vren').onclick = () => { naming = viewKey; viewer.close(); renderPantry(); };
 $('#vdel').onclick = () => {
   const b = $('#vdel'), k = viewKey;
   if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; }

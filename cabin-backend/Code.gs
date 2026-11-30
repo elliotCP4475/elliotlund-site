@@ -159,6 +159,12 @@ function handle_(r) {
   switch (r.op) {
     case 'signin':
       return {};
+    case 'rename': {   // name a custom photo spot (keys starting with x)
+      if (!/^x/.test(String(r.key || ''))) throw new Error('Not allowed');
+      const sh = ss_().getSheetByName('Pantry'), vals = sh.getDataRange().getValues();
+      for (let i = 1; i < vals.length; i++) if (vals[i][0] === r.key) sh.getRange(i + 1, 3).setValue(String(r.label || '').slice(0, 30));
+      return {};
+    }
     case 'unspot': {   // delete a custom photo spot (keys starting with x)
       if (!/^x/.test(String(r.key || ''))) throw new Error('Not allowed');
       const sh = ss_().getSheetByName('Pantry'), vals = sh.getDataRange().getValues();
