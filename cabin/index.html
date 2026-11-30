@@ -2292,7 +2292,16 @@ $('#outClear').onclick = () => {
    picture, then overlapping slices so small or distant people are caught too. If it finds
    anyone, or the check can't run, the TV shows color bars instead. It errs toward bars. */
 const CAM_ON = true;
-const PERSON_MIN = 0.25; // lower = more cautious
+const PERSON_MIN = 0.2; // lower = more cautious
+// Night pictures are black-and-white infrared, and the detector can't be trusted on them,
+// so a night picture always shows color bars. Daytime pictures get the person check.
+function isNight(img){
+  const c = document.createElement('canvas'), g = c.getContext('2d', {willReadFrequently:true});
+  c.width = 64; c.height = Math.max(1, Math.round(64 * img.naturalHeight / img.naturalWidth)); g.drawImage(img, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height).data; let tint = 0;
+  for (let i = 0; i < d.length; i += 4) tint += Math.abs(d[i] - d[i+1]) + Math.abs(d[i+1] - d[i+2]);
+  return tint / (d.length / 4) < 6;
+}
 let camModel = null;
 function addScript(src){ return new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); }); }
 function detector(){
@@ -2305,6 +2314,7 @@ function detector(){
   })().catch(err => { camModel = null; throw err; }));
 }
 async function hasPerson(img){
+  if (isNight(img)) return true;
   const m = await detector(), W = img.naturalWidth, H = img.naturalHeight;
   const c = document.createElement('canvas'), g = c.getContext('2d');
   const sw = Math.min(W, Math.round(H * 1.2)), n = Math.max(1, Math.ceil(W / sw) * 2 - 1);
@@ -2319,12 +2329,12 @@ async function hasPerson(img){
 }
 function camShow(src){
   $('#camBars').hidden = true;
-  $('#camImg').src = src; $('#camImg').hidden = false; $('#camArt').style.display = 'none';
+  $('#camImg').src = src; $('#camImg').hidden = false; $('#camImg').style.display = 'block'; $('#camArt').style.display = 'none';
   $('.tv .screen').classList.add('tuned');
   $('#camTxt').textContent = 'Cabin Cam'; $('#camDot').style.cssText = '';
 }
 function camBars(){
-  $('#camImg').hidden = true; $('#camImg').removeAttribute('src'); $('#camArt').style.display = 'none';
+  $('#camImg').hidden = true; $('#camImg').style.display = 'none'; $('#camImg').removeAttribute('src'); $('#camArt').style.display = 'none';
   $('#camBars').hidden = false; $('.tv .screen').classList.remove('tuned');
   $('#camTxt').textContent = 'Cabin Cam'; $('#camDot').style.cssText = '';
 }
