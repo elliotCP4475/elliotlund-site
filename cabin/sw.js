@@ -1,5 +1,5 @@
 // The Lund Cabin: offline support.
-const V = 'lund-v11';
+const V = 'lund-v12';
 const CORE = ['./', 'index.html', 'cabin-map.geojson', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'lake-depth.jpg', 'stove-damper.jpg', 'stove-air.jpg', 'stove-handle.jpg', 'stove-door.jpg', 'stove-ash.jpg', 'fish-video.jpg',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
@@ -73,8 +73,6 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin && u.pathname.endsWith('.geojson')) return e.respondWith(netFirst(req, V));
   if (u.hostname === 'lh3.googleusercontent.com')                                  // pantry photos: a new photo gets a new address, so a saved copy never goes stale
     return e.respondWith(photo(req));
-  if (u.hostname === 'cdn.jsdelivr.net' || (u.hostname === 'storage.googleapis.com' && u.pathname.startsWith('/tfjs-models/')))   // person detector for the cam
-    return e.respondWith(cacheFirst(req, 'lund-ml'));
   if (u.hostname.includes('script.google') && u.searchParams.has('cam'))             // cam snapshot: always fresh, never a saved copy
     return;
   if (u.hostname.includes('script.google') || u.hostname.includes('googleusercontent') || u.hostname.includes('open-meteo') || u.hostname.includes('swpc.noaa.gov'))
