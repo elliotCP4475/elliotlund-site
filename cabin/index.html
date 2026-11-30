@@ -979,7 +979,7 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
       <div class="stay-photos" data-photos="bunkhouse" hidden></div>
       <h3>The Bunkhouse</h3>
       <ul class="feat">
-        <li><svg><use href="#i-bed"/></svg><span><b>2 queen beds</b> and <b>a twin bunk bed</b> in a shared sleeping room</span></li>
+        <li><svg><use href="#i-bed"/></svg><span><b>A full bed</b>, <b>a queen bed</b> and <b>a twin bunk bed</b> in a shared sleeping room</span></li>
         <li><svg><use href="#i-bed"/></svg><span><b>Futon</b> in the mudroom</span></li>
         <li><svg><use href="#i-pot"/></svg><span><b>Full kitchen</b></span></li>
         <li><svg><use href="#i-bath"/></svg><span><b>Full bathroom</b></span></li>
@@ -1684,7 +1684,7 @@ const art = {
 const PLACES = ['Cabin', 'Bunkhouse'];
 const artFor = k => art[k.split('_')[1]] || '';
 let addingSpot = null;
-const SPOTS_ON = false; // turn on once the backend saves new photo spots
+const SPOTS_ON = true;
 function renderPantry(){
   $('#polas').innerHTML = PLACES.map(pl => `
     <div class="corkrow"><span class="corktag">${pl}</span>
