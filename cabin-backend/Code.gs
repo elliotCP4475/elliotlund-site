@@ -84,9 +84,23 @@ function testNotify() {
 }
 
 /* ---------- Web app ---------- */
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.cam) return json_(cam_());
   return json_(state_());
 }
+
+/* ---------- Cabin Cam ----------
+   The site asks here for the latest snapshot so the camera's own address never
+   appears in the page. The page checks the picture for people before showing it. */
+const CAM_ID = 'zOG4ez';
+function cam_() {
+  try {
+    const r = UrlFetchApp.fetch('https://webcam.io/webcams/' + CAM_ID + '/latest_hd.jpg', { muteHttpExceptions: true, followRedirects: true });
+    if (r.getResponseCode() !== 200) return { ok: false };
+    return { ok: true, img: 'data:image/jpeg;base64,' + Utilities.base64Encode(r.getContent()), at: Date.now() };
+  } catch (err) { return { ok: false }; }
+}
+function testCam() { Logger.log(cam_().ok ? 'Cam OK' : 'Cam failed'); }
 
 function doPost(e) {
   const req = JSON.parse(e.postData.contents || '{}');
