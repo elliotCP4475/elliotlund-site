@@ -122,6 +122,12 @@ function handle_(r) {
   switch (r.op) {
     case 'signin':
       return {};
+    case 'unspot': {   // delete a custom photo spot (keys starting with x)
+      if (!/^x/.test(String(r.key || ''))) throw new Error('Not allowed');
+      const sh = ss_().getSheetByName('Pantry'), vals = sh.getDataRange().getValues();
+      for (let i = vals.length - 1; i >= 1; i--) if (vals[i][0] === r.key) sh.deleteRow(i + 1);
+      return {};
+    }
     case 'setkey': {
       const k = String(r.newKey || '').trim();
       if (k.length < 4) throw new Error('Use at least 4 characters');

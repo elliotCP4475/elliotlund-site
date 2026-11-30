@@ -443,7 +443,8 @@ button.pola:focus-visible{outline:3px solid var(--gold); outline-offset:3px}
 .ph.failed .phload::after{content:"Couldn't load. Tap to try again."; position:absolute; inset:0; display:grid; place-items:center; padding:6px; text-align:center; background:#2b2b2b}
 .pola .cap{font-family:var(--hand); font-size:1.05rem; line-height:1.1; padding:6px 0 4px}
 .pola .cap small{display:block; font-size:.88rem; color:var(--ink-soft)}
-.pola.addspot{border:0; cursor:pointer; font:inherit; opacity:.85}
+.pola.addspot{border:0; cursor:pointer; font:inherit; opacity:.85; display:block}
+.pola.addspot input{position:absolute; width:1px; height:1px; opacity:0; pointer-events:none}
 .pola.addspot .ph{display:grid; place-items:center; background:#E9E1CC; color:#8A7A5A; font-size:2.6rem; font-weight:300}
 .spotform{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0 4px}
 .spotform input[type=text]{flex:1 1 100%; min-height:44px; border:2px solid #CDBF9C; border-radius:10px; padding:8px 10px; background:#fff; font:inherit}
@@ -1154,9 +1155,9 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
     <header class="sheet-h"><h2 id="st-supplies" tabindex="-1">Supplies &amp; groceries</h2><button type="button" class="sheet-x" data-close>Close<span aria-hidden="true">&times;</span></button></header>
     <div class="sheet-b">
   <h2 class="sign" id="h-groc"><svg><use href="#i-basket"/></svg>Pantry</h2>
+  <p class="oncream" style="margin:-4px 2px 12px; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,.7)">Tap to view or update.</p>
   <div class="cork">
     <div id="polas"></div>
-    <p class="corkhint">Tap a photo to see it full size.</p>
   </div>
 
   <div class="fridge">
@@ -1474,7 +1475,8 @@ html.sheet-open, html.sheet-open body{overflow:hidden}
   <div class="vwrap" id="vwrap"><img id="vimg" alt="" draggable="false"></div>
   <div class="vtop"><span id="vcap"></span><button type="button" class="vclose" id="vclose" aria-label="Close">&times;</button></div>
   <div class="vbot"><span class="vhint">Pinch or double-tap to zoom</span>
-    <label class="btn ghost sm"><svg><use href="#i-cam"/></svg>Replace photo<input type="file" accept="image/*" id="vrep" style="display:none"></label></div>
+    <label class="btn ghost sm"><svg><use href="#i-cam"/></svg>Replace photo<input type="file" accept="image/*" id="vrep" style="display:none"></label>
+    <button type="button" class="btn ghost sm" id="vdel" hidden>Delete photo</button></div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>Undo</button></div>
@@ -1703,13 +1705,8 @@ function renderPantry(){
           <span class="cap">${esc(p.label)}<small>${S.loaded || !live() ? 'No photo yet' : 'Loading…'}</small></span>
           <input type="file" accept="image/*" data-snap="${k}">
         </label>`}`).join('')}
-        ${SPOTS_ON ? `<button type="button" class="pola addspot" data-addspot="${pl}" aria-label="Add a new ${pl.toLowerCase()} photo"><div class="ph"><span aria-hidden="true">+</span></div><span class="cap">Add a photo<small>Name it, then snap</small></span></button>` : ''}
+        ${SPOTS_ON ? `<label class="pola addspot" aria-label="Add a custom ${pl.toLowerCase()} photo"><div class="ph"><span aria-hidden="true">+</span></div><span class="cap">Custom Photo<small>Tap to add</small></span><input type="file" accept="image/*" data-newsnap="${pl}"></label>` : ''}
       </div>
-      ${addingSpot === pl ? `<form class="spotform" data-spotform="${pl}">
-        <input type="text" name="label" maxlength="30" required placeholder="Name it, like Freezer" aria-label="Name for the new ${pl.toLowerCase()} photo">
-        <label class="btn lake sm">Choose photo<input type="file" accept="image/*" data-newsnap="${pl}" hidden></label>
-        <button type="button" class="btn ghost sm" data-spotcancel>Cancel</button>
-      </form>` : ''}
     </div>`).join('');
 }
 
@@ -2027,8 +2024,7 @@ document.addEventListener('change', e => {
   if ((t.dataset.snap || t.dataset.newsnap) && t.files[0]){
     let k = t.dataset.snap;
     if (!k){
-      const label = (t.closest('form').label.value || '').trim();
-      if (!label){ t.value = ''; toast('Give it a name first'); t.closest('form').label.focus(); return; }
+      const label = 'Custom Photo';
       k = 'x' + uid();
       S.pantry[k] = {place:t.dataset.newsnap, label, src:null, at:null};
       addingSpot = null;
@@ -2047,8 +2043,6 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (d.addspot){ addingSpot = d.addspot; renderPantry(); const f = document.querySelector('[data-spotform] input[name=label]'); if (f) f.focus(); return; }
-  if ('spotcancel' in d){ addingSpot = null; renderPantry(); return; }
   if (d.gdel){ const g = S.groceries.find(x => x.id === d.gdel); toast(`Removed ${g.text}`, clearTo('groceries', [g])); }
   if (d.wfix){ const w = S.maintenance.find(x => x.id === d.wfix); toast('Marked fixed', clearTo('maintenance', [w])); }
   if (d.wdel){ const w = S.maintenance.find(x => x.id === d.wdel); toast('Removed from Handyman Corner', clearTo('maintenance', [w])); }
@@ -2124,7 +2118,7 @@ for (const bk of Object.keys(BOARDS)){
 }
 
 document.addEventListener('input', e => { const f = e.target.closest('form.iedit'); if (f && editing) editing[e.target.name] = e.target.value; });
-document.addEventListener('submit', e => { if (e.target.matches('[data-spotform]')){ e.preventDefault(); e.target.querySelector('input[type=file]').click(); return; }
+document.addEventListener('submit', e => {
   const f = e.target.closest('form.iedit'); if (!f) return;
   e.preventDefault();
   const t = S.inventory.find(x => x.id === f.dataset.ieditform); if (!t) return;
@@ -2384,9 +2378,17 @@ function openViewer(k){
   vimg.alt = `${p.place} ${p.label.toLowerCase()} photo`;
   $('#vcap').textContent = `${p.place} ${p.label.toLowerCase()} · ${fmt(p.at)}`;
   $('#vrep').dataset.snap = k;
+  $('#vdel').hidden = !k.startsWith('x'); $('#vdel').textContent = 'Delete photo'; delete $('#vdel').dataset.sure;
   openDialog(viewer);
 }
 $('#vclose').onclick = () => viewer.close();
+$('#vdel').onclick = () => {
+  const b = $('#vdel'), k = viewKey;
+  if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; }
+  const p = S.pantry[k]; delete S.pantry[k];
+  viewer.close(); renderPantry(); renderCheckout(); toast(`${p.place} custom photo deleted`);
+  api({op:'unspot', key:k}).catch(() => {});
+};
 viewer.addEventListener('close', () => { vimg.removeAttribute('src'); pts.clear(); });
 vwrap.addEventListener('pointerdown', e => {
   vwrap.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
