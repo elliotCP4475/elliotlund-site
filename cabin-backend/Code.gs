@@ -109,7 +109,7 @@ function cam_() {
 function peopleCheck_(bytes) {
   const key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
   if (!key) return null;
-  const id = 'cam:' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes));
+  const id = 'cam2:' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes));
   const cache = CacheService.getScriptCache(), hit = cache.get(id);
   if (hit) return hit;
   let verdict = 'yes', answered = false;
@@ -117,7 +117,7 @@ function peopleCheck_(bytes) {
     const res = claudeCall_(key, bytes);
     if (res.getResponseCode() === 200) {
       const text = (JSON.parse(res.getContentText()).content || []).map(c => c.text || '').join('').trim().toUpperCase();
-      verdict = /^NO\b/.test(text) ? 'no' : 'yes'; answered = true;
+      if (/^(YES|NO)\b/.test(text)) { verdict = text.startsWith('NO') ? 'no' : 'yes'; answered = true; }
     }
   } catch (err) { verdict = 'yes'; }
   if (answered) cache.put(id, verdict, 21600);   // errors aren't remembered, so the next look tries again
