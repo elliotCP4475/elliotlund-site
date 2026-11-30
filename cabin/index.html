@@ -2284,7 +2284,9 @@ $('#outClear').onclick = () => {
    The backend fetches the latest snapshot, so the camera's own address isn't in this page.
    Before a picture is shown, a person detector runs on it right here on the phone: the whole
    picture, then overlapping slices so small or distant people are caught too. If it finds
-   anyone, or the check can't run, the TV shows color bars instead. It errs toward bars. */
+   anyone, or the check can't run, the TV shows color bars instead. It errs toward bars.
+   When the backend has a Claude key, Claude checks every new snapshot first (day and night);
+   a picture with people never reaches the phone, and daytime pictures still get this check too. */
 const CAM_ON = true;
 const PERSON_MIN = 0.2; // lower = more cautious
 // Night pictures are black-and-white infrared, and the detector can't be trusted on them,
@@ -2307,8 +2309,8 @@ function detector(){
     return cocoSsd.load({base:'lite_mobilenet_v2'});
   })().catch(err => { camModel = null; throw err; }));
 }
-async function hasPerson(img){
-  if (isNight(img)) return true;
+async function hasPerson(img, claudeSaidNo){
+  if (isNight(img)) return !claudeSaidNo;   // night: only shown when Claude has checked it
   const m = await detector(), W = img.naturalWidth, H = img.naturalHeight;
   const c = document.createElement('canvas'), g = c.getContext('2d');
   const sw = Math.min(W, Math.round(H * 1.2)), n = Math.max(1, Math.ceil(W / sw) * 2 - 1);
@@ -2339,9 +2341,10 @@ async function loadCam(){
   try {
     const j = await (await fetch(API_URL + '?cam=1')).json();
     if (!j.ok) throw new Error('no snapshot');
+    if (j.people) { camBars(); return; }    // Claude saw someone; the picture wasn't even sent
     const img = new Image(); img.src = j.img; await img.decode();
     let person = true;
-    try { person = await hasPerson(img); } catch(_) { person = true; }
+    try { person = await hasPerson(img, j.checked); } catch(_) { person = true; }
     if (person) camBars(); else camShow(j.img);
   } catch(_) {
     if ($('#camImg').hidden && $('#camBars').hidden){ $('#camTxt').textContent = 'Cabin Cam is offline right now'; $('#camDot').style.background = '#B3261E'; $('#camDot').style.boxShadow = 'none'; }

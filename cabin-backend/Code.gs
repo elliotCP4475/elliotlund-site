@@ -97,9 +97,46 @@ function cam_() {
   try {
     const r = UrlFetchApp.fetch('https://webcam.io/webcams/' + CAM_ID + '/latest_hd.jpg', { muteHttpExceptions: true, followRedirects: true });
     if (r.getResponseCode() !== 200) return { ok: false };
-    return { ok: true, img: 'data:image/jpeg;base64,' + Utilities.base64Encode(r.getContent()), at: Date.now() };
+    const bytes = r.getContent();
+    const verdict = peopleCheck_(bytes);           // 'yes', 'no', or null when no Claude key is set
+    if (verdict === 'yes') return { ok: true, people: true, at: Date.now() };   // the picture never leaves the server
+    return { ok: true, img: 'data:image/jpeg;base64,' + Utilities.base64Encode(bytes), checked: verdict === 'no', at: Date.now() };
   } catch (err) { return { ok: false }; }
 }
+
+// Asks Claude whether anyone is in the picture. Needs ANTHROPIC_KEY in Project Settings > Script properties.
+// Each new snapshot is checked once; the answer is remembered for 6 hours. Any error counts as "yes".
+function peopleCheck_(bytes) {
+  const key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
+  if (!key) return null;
+  const id = 'cam:' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes));
+  const cache = CacheService.getScriptCache(), hit = cache.get(id);
+  if (hit) return hit;
+  let verdict = 'yes';
+  try {
+    const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      payload: JSON.stringify({
+        model: 'claude-haiku-5-5', max_tokens: 5,
+        messages: [{ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: Utilities.base64Encode(bytes) } },
+          { type: 'text', text: 'This is a still from a cabin yard camera. At night it is black-and-white infrared. ' +
+            'Is any person, or any part of a person, visible anywhere in it? Include people far away, partly hidden, ' +
+            'inside windows, in shadow, or lit only by a headlamp, flashlight or fire. Ignore statues and decorations. ' +
+            'Answer with only YES or NO. If you are unsure, answer YES.' }
+        ] }]
+      })
+    });
+    if (res.getResponseCode() === 200) {
+      const text = (JSON.parse(res.getContentText()).content || []).map(c => c.text || '').join('').trim().toUpperCase();
+      verdict = /^NO\b/.test(text) ? 'no' : 'yes';
+    }
+  } catch (err) { verdict = 'yes'; }
+  cache.put(id, verdict, 21600);
+  return verdict;
+}
+
 function testCam() { Logger.log(cam_().ok ? 'Cam OK' : 'Cam failed'); }
 
 function doPost(e) {
